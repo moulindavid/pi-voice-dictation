@@ -108,8 +108,12 @@ export default function voiceDictation(pi: ExtensionAPI) {
 				clearTimeout(recording.killTimer);
 				if (recording.abort.signal.aborted) return;
 				if (recorderError) throw recorderError;
-				if (code !== 0 || recording.phase === "recording") {
-					throw new Error(`Recording stopped unexpectedly${stderr.trim() ? `: ${errorText(stderr)}` : ". Check your PipeWire input."}`);
+				// Some PipeWire versions finalize the WAV on SIGINT but exit 1 because
+				// the stream did not drain naturally. Only accept that on a requested stop.
+				const stoppedCleanly = code === 0 || (code === 1 && !stderr.trim());
+				if (recording.phase !== "transcribing" || !stoppedCleanly) {
+					const detail = errorText(stderr);
+					throw new Error(`Recording stopped unexpectedly (${code === null ? "terminated by signal" : `exit ${code}`})${detail ? `: ${detail}` : ". Check your PipeWire input."}`);
 				}
 				// 16 kHz, 16-bit mono: ignore recordings shorter than about a quarter second.
 				if ((statSync(audio, { throwIfNoEntry: false })?.size ?? 0) < 8_000) {
