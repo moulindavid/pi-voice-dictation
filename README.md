@@ -24,8 +24,9 @@ If you're using it through `pi-config`, the parent package already lists this ex
 
 ## Use
 
-- Press **F9** to start, speak, then press **F9** again to stop. If your terminal intercepts F9, use `/voice` to start and `/voice` again to stop.
-- The transcript is inserted at the editor cursor. Review it and press **Enter** when you want to send it. Use F9 rather than the slash command to keep an existing draft.
+- With the prompt editor empty, tap **Space** to start, speak, then tap **Space** again to stop. Space still types normally in a non-empty draft and in menus.
+- **F9** also starts and stops recording, including when you already have a draft. You can also use `/voice` twice.
+- The transcript is inserted at the editor cursor. Review it and press **Enter** when you want to send it.
 - Use `/voice cancel` to discard the current recording or cancel transcription. Recording automatically stops after two minutes.
 
 Set these environment variables **before** starting Pi if you need to override the defaults:
@@ -35,5 +36,6 @@ Set these environment variables **before** starting Pi if you need to override t
 | `PI_DICTATION_MODEL` | `~/.local/share/pi-dictation/ggml-base.bin` (overrides must use an absolute path) |
 | `PI_DICTATION_LANGUAGE` | `auto` (set `en`, `fr`, etc. to fix the language) |
 | `PI_DICTATION_TARGET` | PipeWire's default source (override with a source node name or serial) |
+| `PI_DICTATION_SPACE` | Space shortcut enabled (set `0` to disable it) |
 
 If Pi captures the wrong input, set the default microphone under **KDE System Settings → Sound → Input**. Use `wpctl status` to see which source is currently selected.

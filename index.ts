@@ -2,7 +2,8 @@ import { spawn, type ChildProcess } from "node:child_process";
 import { accessSync, constants, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { delimiter, isAbsolute, join } from "node:path";
-import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
+import { CustomEditor, type ExtensionAPI, type ExtensionContext } from "@earendil-works/pi-coding-agent";
+import { isKeyRepeat, matchesKey } from "@earendil-works/pi-tui";
 
 const STATUS = "voice-dictation";
 const MAX_RECORDING_MS = 120_000;
@@ -37,6 +38,7 @@ interface Recording {
 export default function voiceDictation(pi: ExtensionAPI) {
 	let active: Recording | undefined;
 	let shuttingDown = false;
+	const useSpace = process.env.PI_DICTATION_SPACE !== "0";
 
 	function stopRecorder(recording: Recording) {
 		clearTimeout(recording.timer);
@@ -96,7 +98,9 @@ export default function voiceDictation(pi: ExtensionAPI) {
 		recorder.on("error", (error) => { recorderError = error; });
 		const closed = new Promise<number | null>((resolve) => recorder.once("close", resolve));
 		recording.timer = setTimeout(() => transcribe(recording, ctx), MAX_RECORDING_MS);
-		ctx.ui.setStatus(STATUS, "Voice: recording (F9 to stop, /voice cancel to discard)");
+		ctx.ui.setStatus(STATUS, useSpace
+			? "Voice: recording (Space on empty editor or F9 to stop, /voice cancel to discard)"
+			: "Voice: recording (F9 to stop, /voice cancel to discard)");
 
 		recording.done = (async () => {
 			try {
@@ -170,6 +174,24 @@ export default function voiceDictation(pi: ExtensionAPI) {
 		},
 	});
 	pi.registerShortcut("f9", { description: "Start/stop local dictation", handler: async (ctx) => toggle(ctx) });
+	pi.on("session_start", (_event, ctx) => {
+		if (ctx.mode !== "tui" || !useSpace) return;
+		const previous = ctx.ui.getEditorComponent();
+		ctx.ui.setEditorComponent((tui, theme, keybindings) => {
+			const editor = previous?.(tui, theme, keybindings) ?? new CustomEditor(tui, theme, keybindings);
+			const handleInput = editor.handleInput.bind(editor);
+			editor.handleInput = (data) => {
+				// Only intercept a plain Space in the focused, empty prompt editor.
+				if (matchesKey(data, "space") && editor.getText() === "" &&
+					(active?.phase === "recording" || (!active && ctx.isIdle()))) {
+					if (!isKeyRepeat(data)) toggle(ctx);
+					return;
+				}
+				handleInput(data);
+			};
+			return editor;
+		});
+	});
 	pi.on("session_shutdown", async () => {
 		shuttingDown = true;
 		if (!active) return;
