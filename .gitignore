@@ -1,0 +1,11 @@
+node_modules/
+.env
+*.wav
+*.flac
+*.mp3
+*.ogg
+*.opus
+*.m4a
+*.bin
+*.gguf
+transcript*.txt
